@@ -1,0 +1,108 @@
+package gastos.controlador;
+
+import gastos.modelo.*;
+import gastos.repositorio.*;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+public class Controlador {
+    private static Controlador instancia;
+    private final RepositorioGastos gastos;
+    private final RepositorioCategorias categorias;
+
+    private Controlador() {
+        ConexionBD bd = new ConexionBD();
+        this.categorias = new RepositorioCategoriasJDBC(bd);
+        this.gastos = new RepositorioGastosJDBC(bd);
+    }
+
+    public Controlador(RepositorioGastos gastos, RepositorioCategorias categorias) {
+        this.gastos = gastos;
+        this.categorias = categorias;
+    }
+
+    public static Controlador getInstancia() {
+        if (instancia == null) instancia = new Controlador();
+        return instancia;
+    }
+
+    private Categoria asegurarCategoria(Categoria categoria) {
+        if (categoria == null) throw new IllegalArgumentException("La categoría es obligatoria");
+        Optional<Categoria> existente = categorias.buscarPorNombre(categoria.getNombre());
+        if (existente.isPresent()) return existente.get();
+        categorias.guardar(categoria);
+        return categoria;
+    }
+
+    public Gasto registrarGasto(double cantidad, LocalDate fecha, Categoria categoria) {
+        Gasto gasto = new Gasto(cantidad, fecha, asegurarCategoria(categoria));
+        gastos.guardar(gasto);
+        // Persona 2: aquí se comprueban las alertas
+        return gasto;
+    }
+
+    public void editarGasto(String id, double cantidad, LocalDate fecha, Categoria categoria) {
+        Gasto gasto = gastos.buscarPorId(id)
+                .orElseThrow(() -> new IllegalArgumentException("No existe ningún gasto con id: " + id));
+        gasto.actualizar(cantidad, fecha, asegurarCategoria(categoria));
+        gastos.guardar(gasto);
+    }
+
+    public void borrarGasto(String id) { gastos.borrar(id); }
+
+    public Optional<Gasto> buscarGasto(String id) { return gastos.buscarPorId(id); }
+
+    public List<Gasto> getGastos() { return gastos.todos(); }
+
+    public List<Gasto> filtrarGastos(FiltroGastos filtro) {
+        if (filtro == null) return getGastos();
+        return filtro.aplicar(gastos.todos());
+    }
+
+    public Categoria crearCategoria(String nombre) {
+        Categoria nueva = new Categoria(nombre);
+        if (categorias.buscarPorNombre(nueva.getNombre()).isPresent()) {
+            throw new IllegalArgumentException("Ya existe una categoría con el nombre: " + nueva.getNombre());
+        }
+        categorias.guardar(nueva);
+        return nueva;
+    }
+
+    public void renombrarCategoria(String nombreActual, String nuevoNombre) {
+        Categoria actual = categorias.buscarPorNombre(nombreActual)
+                .orElseThrow(() -> new IllegalArgumentException("No existe la categoría: " + nombreActual));
+        if (actual.esPredefinida()) {
+            throw new IllegalStateException("No se puede renombrar una categoría predefinida");
+        }
+        Categoria nueva = new Categoria(nuevoNombre);
+        Optional<Categoria> colision = categorias.buscarPorNombre(nueva.getNombre());
+        if (colision.isPresent() && !colision.get().getNombre().equalsIgnoreCase(actual.getNombre())) {
+            throw new IllegalArgumentException("Ya existe una categoría con el nombre: " + nueva.getNombre());
+        }
+        categorias.renombrar(actual.getNombre(), nueva.getNombre());
+        for (Gasto g : gastos.todos()) {
+            if (g.getCategoria().equals(actual) && !g.getCategoria().getNombre().equals(nueva.getNombre())) {
+                g.actualizar(g.getCantidad(), g.getFecha(), nueva);
+                gastos.guardar(g);
+            }
+        }
+    }
+
+    public void borrarCategoria(String nombre) {
+        Categoria actual = categorias.buscarPorNombre(nombre)
+                .orElseThrow(() -> new IllegalArgumentException("No existe la categoría: " + nombre));
+        if (actual.esPredefinida()) {
+            throw new IllegalStateException("No se puede borrar una categoría predefinida");
+        }
+        boolean enUso = gastos.todos().stream().anyMatch(g -> g.getCategoria().equals(actual));
+        if (enUso) {
+            throw new IllegalStateException("No se puede borrar una categoría que tiene gastos asociados");
+        }
+        categorias.borrar(actual.getNombre());
+    }
+
+    public List<Categoria> getCategorias() { return categorias.todas(); }
+
+    public Optional<Categoria> buscarCategoria(String nombre) { return categorias.buscarPorNombre(nombre); }
+}

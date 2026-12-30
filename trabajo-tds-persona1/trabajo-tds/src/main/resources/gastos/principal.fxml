@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane fx:id="raiz" xmlns:fx="http://javafx.com/fxml" fx:controller="gastos.vista.PrincipalController">
+  <top>
+    <ToolBar>
+      <Button text="Gastos" onAction="#verGastos"/>
+      <Button text="Gráficos" onAction="#verGraficos"/>
+      <Button text="Calendario" onAction="#verCalendario"/>
+      <Button text="Alertas" onAction="#verAlertas"/>
+    </ToolBar>
+  </top>
+</BorderPane>
