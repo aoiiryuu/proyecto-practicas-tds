@@ -10,6 +10,8 @@ public class Controlador {
     private static Controlador instancia;
     private final RepositorioGastos gastos;
     private final RepositorioCategorias categorias;
+    
+    private final GestorAlertas gestorAlertas = new GestorAlertas(new RepositorioAlertasMemoria());
 
     private Controlador() {
         ConexionBD bd = new ConexionBD();
@@ -38,7 +40,7 @@ public class Controlador {
     public Gasto registrarGasto(double cantidad, LocalDate fecha, Categoria categoria) {
         Gasto gasto = new Gasto(cantidad, fecha, asegurarCategoria(categoria));
         gastos.guardar(gasto);
-        // Persona 2: aquí se comprueban las alertas
+        gestorAlertas.comprobar(gastos.todos(), fecha);
         return gasto;
     }
 
@@ -47,6 +49,8 @@ public class Controlador {
                 .orElseThrow(() -> new IllegalArgumentException("No existe ningún gasto con id: " + id));
         gasto.actualizar(cantidad, fecha, asegurarCategoria(categoria));
         gastos.guardar(gasto);
+        
+        gestorAlertas.comprobar(gastos.todos(), fecha);
     }
 
     public void borrarGasto(String id) { gastos.borrar(id); }
@@ -105,4 +109,6 @@ public class Controlador {
     public List<Categoria> getCategorias() { return categorias.todas(); }
 
     public Optional<Categoria> buscarCategoria(String nombre) { return categorias.buscarPorNombre(nombre); }
+    
+    public GestorAlertas getGestorAlertas() { return gestorAlertas;}
 }

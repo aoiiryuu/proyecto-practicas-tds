@@ -26,4 +26,14 @@ public class Alerta {
     }
     public String getId() { return id; }
     public double getLimite() { return limite; }
+    
+    public LocalDate inicioPeriodo(LocalDate fecha) { return periodo.inicio(fecha); }
+    public Categoria getCategoria() { return categoria; }
+
+	@Override
+	public String toString() {
+		return "Límite " + periodo.nombre() + " de " + limite + " € en " + (categoria == null ? "todas las categorías" : categoria.getNombre());
+	}
+    
+    
 }
