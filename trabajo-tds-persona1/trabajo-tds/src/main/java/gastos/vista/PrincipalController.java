@@ -13,7 +13,7 @@ public class PrincipalController {
 
     // Sustituir cada Label por la carga del FXML de su pantalla
     @FXML private void verGastos() { cargarVista("/gastos/gastos.fxml"); }
-    @FXML private void verGraficos() { mostrar("Gráficos"); }
+    @FXML private void verGraficos() { mostrar("Gráficos"); } //Cambiar esto por un graficos.fxml con cargarVista
     @FXML private void verCalendario() { mostrar("Calendario"); }
     @FXML private void verAlertas() { mostrar("Alertas"); }
 
