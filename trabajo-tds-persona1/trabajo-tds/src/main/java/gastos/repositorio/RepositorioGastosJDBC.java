@@ -80,7 +80,7 @@ public class RepositorioGastosJDBC implements RepositorioGastos {
     @Override
     public List<Gasto> todos() {
         List<Gasto> lista = new ArrayList<>();
-        String sql = "SELECT id, cantidad, fecha, categoria FROM gasto ORDER BY fecha DESC";
+        String sql = "SELECT id, cantidad, fecha, categoria FROM gasto WHERE cuenta_id IS NULL ORDER BY fecha DESC";        
         try (Connection con = bd.getConexion();
              Statement st = con.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
