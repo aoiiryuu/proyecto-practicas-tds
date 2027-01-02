@@ -1,7 +1,9 @@
 package gastos.controlador;
 
+import gastos.importacion.*;
 import gastos.modelo.*;
 import gastos.repositorio.*;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -12,16 +14,19 @@ public class Controlador {
     private final RepositorioCategorias categorias;
     
     private final GestorAlertas gestorAlertas = new GestorAlertas(new RepositorioAlertasMemoria());
+    private final GestorCuentas gestorCuentas;
 
     private Controlador() {
         ConexionBD bd = new ConexionBD();
         this.categorias = new RepositorioCategoriasJDBC(bd);
         this.gastos = new RepositorioGastosJDBC(bd);
+        this.gestorCuentas = new GestorCuentas(new RepositorioCuentasJDBC(bd), this::asegurarCategoria);
     }
 
     public Controlador(RepositorioGastos gastos, RepositorioCategorias categorias) {
         this.gastos = gastos;
         this.categorias = categorias;
+        this.gestorCuentas = new GestorCuentas(new RepositorioCuentasMemoria(), this::asegurarCategoria);
     }
 
     public static Controlador getInstancia() {
@@ -111,4 +116,28 @@ public class Controlador {
     public Optional<Categoria> buscarCategoria(String nombre) { return categorias.buscarPorNombre(nombre); }
     
     public GestorAlertas getGestorAlertas() { return gestorAlertas;}
+
+    //CUENTAS COMPARTIDAS E IMPORTACION
+
+    public GestorCuentas getGestorCuentas() {
+        return gestorCuentas;
+    }
+
+    //importa un fichero, los gastos personales van a gastos y los compartidos a sus cuentas
+    public ResultadoImportacion importarGastos(Path fichero) {
+        ResultadoImportacion resultado = FactoriaImportadores.getInstancia().crearImportador(fichero).importar(fichero);
+        ConversorGastosImportados conversor =
+                new ConversorGastosImportados(nombre -> asegurarCategoria(new Categoria(nombre)));
+
+        // primero se convierte y se cargan las cuentas, si algo falla no se guarda ningun gasto personal
+        List<Gasto> personales = conversor.gastosPersonales(resultado.gastos());
+        gestorCuentas.importar(resultado.gastos(), conversor);
+
+        personales.forEach(gastos::guardar);
+        personales.stream()
+                .map(Gasto::getFecha)
+                .distinct()
+                .forEach(fecha -> gestorAlertas.comprobar(gastos.todos(), fecha));
+        return resultado;
+    }
 }
